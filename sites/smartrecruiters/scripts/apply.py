@@ -571,7 +571,7 @@ def _sr_rule(label, fill):
 
 
 
-def auto(url: str, do_submit: bool = False, company: str = "", role: str = "", cover_text: str = "") -> int:
+def auto(url: str, do_submit: bool = False, company: str = "", role: str = "", cover_text: str = "", cv: str = "base-resume.pdf") -> int:
     d = _defaults()
     f = d.get("fill", {})
     if start(url) != 0:
@@ -583,7 +583,7 @@ def auto(url: str, do_submit: bool = False, company: str = "", role: str = "", c
     # sections — and it also RESETS city/other fields. So upload there FIRST, wait for the
     # parse, THEN fill identity + city. Doing it the other way round leaves "Please provide at
     # least one work experience entry" (page 1 never advances) or a cleared City.
-    upload("spl-dropzone-file-input-2", "base-resume.pdf")
+    upload("spl-dropzone-file-input-2", cv)
     time.sleep(9)
     first = f.get("First name") or (f.get("Full name", "").split() or [""])[0]
     last = f.get("Last name") or " ".join((f.get("Full name", "").split() or [""])[1:])
@@ -702,7 +702,9 @@ def main():
         return submit(args[0] if args else None)
     if cmd == "auto" and args:
         return auto(args[0], do_submit="--submit" in args,
-                    company=os.environ.get("SR_COMPANY", ""), role=os.environ.get("SR_ROLE", ""))
+                    company=os.environ.get("SR_COMPANY", ""), role=os.environ.get("SR_ROLE", ""),
+                    cv=os.environ.get("SR_CV", "base-resume.pdf"),
+                    cover_text=(open(os.environ["SR_COVER_FILE"]).read().strip() if os.environ.get("SR_COVER_FILE") else ""))
     if cmd == "questions":
         for q in _questions():
             print(json.dumps(q)[:300])
