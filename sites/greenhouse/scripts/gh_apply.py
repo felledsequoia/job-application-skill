@@ -389,8 +389,9 @@ def main():
     # /uploads/<basename>; a host path 400s) — same contract as atsform `upload`.
     cv = os.path.basename((cfg.get("cv") or "base-resume.pdf").strip()) or "base-resume.pdf"
     if not os.path.exists(os.path.join(UPLOADS, cv)):
-        print(f"CV_MISSING {cv!r} is not staged in uploads/ — falling back to base-resume.pdf")
-        cv = "base-resume.pdf"
+        # Refuse, never fall back: a silent generic-résumé submit is the failure this block exists to stop.
+        print(f"CV_MISSING {cv!r} is not staged in uploads/ — refusing to submit with the generic résumé")
+        return 4
     try:
         _upload_and_verify("#resume", cfx.upload_path(cv))
     except Exception as e:  # noqa: BLE001
@@ -479,12 +480,28 @@ def main():
                         continue
                     try:
                         rc = atsform.combobox_pick(target, val, quiet_notfound=True)
-                        # Greenhouse's Discipline list is a FIXED taxonomy, so a specific real
-                        # course title ("Information & Interface Design") is often absent from
-                        # it and the field stays empty on a REQUIRED control. Fall back to the
-                        # course's own category word — a narrowing to the employer's
-                        # vocabulary, not a different claim (same rule as the ethnicity
-                        # leading-token fallback in atsform.fill_eeo).
+                        # Async search widgets (School / Discipline) list an alphabetical default
+                        # menu and ignore the standard pick ladder. Type the real value with
+                        # per-char keystrokes (react_select_type) and confirm what was rendered.
+                        if rc != 0 and target in ("School", "Discipline"):
+                            sel = "#school--0" if target == "School" else "#discipline--0"
+                            # Greenhouse lists the same institution as "University of the Arts"
+                            # (no "London" in the taxonomy); Discipline falls back to category words.
+                            if target == "School":
+                                queries = [val, "University of the Arts"]
+                            else:
+                                queries = [val] + [w for w in reversed(str(val).replace("&", " ").split()) if len(w) >= 4]
+                            for q in queries:
+                                if atsform.react_select_type(sel, q) != "ok":
+                                    continue
+                                shown = cfx.evaluate(
+                                    "(function(){var e=document.querySelector('%s');"
+                                    "var c=e&&e.closest('[class*=control]');return c?c.innerText:'';})()" % sel) or ""
+                                words = [w.lower() for w in str(q).replace("&", " ").split() if len(w) >= 4]
+                                if words and all(w in shown.lower() for w in words):
+                                    rc = 0
+                                    print(f"  education {target} typed {q!r} -> confirmed ({shown.strip()[:60]!r})")
+                                    break
                         if rc not in (0, atsform.NOTFOUND) and target == "Discipline":
                             for word in reversed(str(val).replace("&", " ").split()):
                                 if len(word) < 4:
@@ -587,6 +604,15 @@ def main():
     except cfx.CfxError:
         pass
 
+    # Explicit runcfg checkboxes (the config's own answers, e.g. Greenhouse experience
+    # checkbox groups the truthful pass leaves for a human). Applied through the shared
+    # atsform.set_checkbox primitive — never a Greenhouse-local click.
+    for lab, state in (cfg.get("checkboxes") or {}).items():
+        try:
+            rc = atsform.set_checkbox(lab, state, quiet_notfound=True)
+            print(f"  checkbox runcfg {lab!r}={state} -> {rc}")
+        except Exception as e:  # noqa: BLE001
+            print(f"  checkbox runcfg {lab!r} WARN {e}")
     # LAST fill pass — answer anything STILL empty from the shared screener bank.
     # gh_apply has its own flow rather than going through atsform.apply(), so it did not
     # inherit fill_gaps_from_bank when that was wired into atsform.apply and ashby.apply.
