@@ -52,8 +52,8 @@ def main():
 
     n_screened = n_errors = 0
     for r in kept:
-        if r.get("jd") is not None or r.get("screen_skipped") != "screen-limit":
-            continue
+        if r.get("jd") is not None:
+            continue  # already screened; retry any row with no JD (screen-limit, stop-budget or a prior error)
         url = r.get("url")
         if not url:
             continue
