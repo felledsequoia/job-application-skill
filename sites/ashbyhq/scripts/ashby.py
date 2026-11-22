@@ -722,7 +722,10 @@ def apply(config_path: str, do_submit: bool = False) -> int:
     if failures or chk != 0 or rev != 0:
         print("ABORT --submit: unresolved failures / validation / content-review issues — nothing submitted.")
         return 1
-    print("\nAll clear → auto-submitting. (User authorised.)")
+    if not do_submit:
+        print("\nDRY RUN: checks clear — NOT submitting (pass --submit to submit).")
+        return 0
+    print("\nAll clear → submitting (--submit given).")
     rc = submit()
     if rc == 0:
         _capture_and_log(cfg)

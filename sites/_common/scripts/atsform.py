@@ -2113,7 +2113,9 @@ def review(company, must_haves=None):
               "submit; re-snapshot the tab, confirm the form loaded, and re-run review.")
         return 1
     findings = []
-    freetext = " ".join(t["value"] for t in data["texts"] if t["long"] and t["value"])
+    freetext = " ".join(t["value"] for t in data["texts"]
+                        if t["long"] and t["value"]
+                        and re.search(r"why|interest|motivat|cover|tell us|about you|applying", t.get("label") or "", re.I))
     # A wrong company can appear in ANY free-text answer, not only the long ones, so
     # scan every text/textarea value for the wrong-company check.
     all_text_low = " ".join((t["value"] or "") for t in data["texts"]).lower()
