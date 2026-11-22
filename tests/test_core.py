@@ -34,6 +34,9 @@ import unittest
 # swap here would also leak into other test modules in the same session (they share sys.stdout).
 _REAL_STDOUT = sys.stdout
 _UNDER_PYTEST = "pytest" in sys.modules or "PYTEST_CURRENT_TEST" in os.environ
+# Hermetic location screen: the home city is config (gitignored apply-defaults.json), so a
+# fresh clone has none. Pin a fixture value so the suite behaves the same everywhere.
+os.environ.setdefault("JOB_HOME_CITY", "London")
 
 
 def setUpModule():
@@ -3163,6 +3166,14 @@ class TestAtsDirectFeed(unittest.TestCase):
         self.assertTrue(m.match_where({"location": ""}, "London"))
         self.assertFalse(m.match_where({"location": "Berlin"}, "London"))
         self.assertTrue(m.match_where({"location": "Berlin"}, ""))     # empty where disables
+        # Remote that names a non-UK region is NOT reachable — rejected at the feed.
+        self.assertFalse(m.match_where({"location": "Remote - US"}, "London"))
+        self.assertFalse(m.match_where({"location": "France, Remote"}, "London"))
+        self.assertFalse(m.match_where({"location": "Remote, AMER"}, "London"))
+        self.assertTrue(m.match_where({"location": "Remote, EMEA"}, "London"))
+        self.assertTrue(m.match_where({"location": "Remote - Manchester"}, "London"))
+        for loc in ("Remote job", "Distributed", "Remote (GB)", "Remote-first"):
+            self.assertTrue(m.match_where({"location": loc}, "London"), loc)
 
     def test_match_what_or_semantics(self):
         m = self._load()
@@ -4375,6 +4386,37 @@ class TestRegionRestrictedRemote(unittest.TestCase):
         verdict, reason = screen_location("Remote, US")
         self.assertEqual(verdict, "keep")
         self.assertIn("region-restricted", reason)
+
+    def test_home_city_is_config_not_code(self):
+        import precheck
+        old = os.environ.get("JOB_HOME_CITY")
+        try:
+            os.environ["JOB_HOME_CITY"] = "Manchester"
+            self.assertEqual(precheck.screen_location("Manchester, UK")[0], "keep")
+            self.assertEqual(precheck.screen_location("London")[0], "review")
+            os.environ["JOB_HOME_CITY"] = "[your commutable home city]"   # placeholder = unset
+            self.assertIsNone(precheck.home_city())
+            self.assertEqual(precheck.screen_location("London, UK")[0], "review")
+        finally:
+            os.environ["JOB_HOME_CITY"] = old if old is not None else "London"
+
+    def test_uk_region_is_not_abroad(self):
+        from precheck import screen_location
+        verdict, reason = screen_location("South East")
+        self.assertEqual(verdict, "review")
+        self.assertNotIn("abroad", reason)
+
+    def test_queue_drops_non_uk_remote_wording(self):
+        import precheck
+        out = precheck.precheck([
+            {"id": "t1", "title": "Product Designer", "company": "ZzA", "location": "France, Remote",
+             "url": "https://example.invalid/a"},
+            {"id": "t2", "title": "Product Designer", "company": "ZzB", "location": "Remote, AMER",
+             "url": "https://example.invalid/b"},
+            {"id": "t3", "title": "Product Designer", "company": "ZzC", "location": "Remote (UK)",
+             "url": "https://example.invalid/c"}])
+        self.assertEqual({e["id"] for e in out["drop"]}, {"t1", "t2"})
+        self.assertEqual([e["id"] for e in out["keep"]], ["t3"])
 
 
 class TestBlockListLabelAliases(unittest.TestCase):

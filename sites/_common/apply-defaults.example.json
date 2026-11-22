@@ -45,7 +45,8 @@
     "holds_british_nationality": "Yes",
     "dual_nationality": "No",
     "other_nationality": "",
-    "resided_outside_uk_10yrs": "No"
+    "resided_outside_uk_10yrs": "No",
+    "home_city": "[your commutable home city, e.g. London: the location screen keeps it and drops other UK cities]"
   },
   "checkbox_truths": {
     "right_to_work_uk": true,

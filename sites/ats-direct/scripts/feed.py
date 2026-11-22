@@ -28,14 +28,14 @@ edit that to change who is watched. Slugs are verified live; a dead slug is skip
 warning, never a hard failure.
 
 Usage:
-    python3 feed.py [--what "<terms>"] [--where London] [--all] [--force]
+    python3 feed.py [--what "<terms>"] [--where <city>] [--all] [--force]
                     [--ats greenhouse,ashby] [--sector music,fintech] [--companies a,b]
                     [--remote] [--max-companies N] [--list-companies] [--verify]
 
   --what     free-text filter over titles (space-separated terms = OR; quoted phrase =
              substring). Omit to return every on-location posting.
-  --where    location substring filter (default London; "" disables). Remote-flagged
-             postings always pass.
+  --where    location substring filter (default: applicant.home_city from config; "" disables). Remote-flagged
+             postings pass unless region-restricted to a non-UK place.
   --remote   remote-only.
   --ats      restrict to given ATS platforms.
   --sector   restrict to companies.csv sectors (e.g. music, fintech, gov, design).
@@ -55,7 +55,7 @@ _here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_here, "..", "..", "_common", "scripts"))
 import board_cooldown  # noqa: E402
 import httpfeed  # noqa: E402
-from precheck import load_seen  # noqa: E402
+from precheck import home_city, load_seen, screen_location  # noqa: E402
 
 BOARD = "atsdirect"
 NAME = "ATS-direct"
@@ -251,14 +251,18 @@ def is_remote(job):
 
 
 def match_where(job, where):
-    """London-or-remote gate. Empty `where` disables. Remote always passes (he can do it
-    from London); an empty location string passes too (many ATS rows omit it and the JD
-    screen catches those later) — a false negative here silently loses real inventory."""
+    """Home-city-or-remote gate. Empty `where` disables. Remote passes unless its location
+    names a non-UK region ("Remote - US", "France, Remote") — the shared
+    precheck.screen_location decides that, so there is one location vocabulary, not two.
+    An empty location string passes (many ATS rows omit it and the JD screen catches
+    those later) — a false negative here silently loses real inventory."""
     if not where:
         return True
-    if is_remote(job):
-        return True
     loc = (job.get("location") or "").strip()
+    if is_remote(job):
+        _, reason = screen_location(loc or "remote")
+        return not reason.startswith(("remote — region-restricted",
+                                      "remote — verify region restriction"))
     if not loc:
         return True
     return where.lower() in loc.lower()
@@ -328,7 +332,8 @@ def main():
 
     what = opt("--what") or ""
     where = opt("--where")
-    where = "London" if where is None else where
+    # Default = the applicant's home city from config (precheck.home_city), never a literal.
+    where = (home_city() or "") if where is None else where
     remote_only = "--remote" in args
     force = "--force" in args or "--all" in args
     include_tracked = "--all" in args

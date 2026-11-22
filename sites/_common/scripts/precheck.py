@@ -53,6 +53,30 @@ UK_CITIES = ("manchester", "leeds", "bristol", "birmingham", "edinburgh", "glasg
              "cambridge", "oxford", "brighton", "cardiff", "belfast", "sheffield",
              "liverpool", "newcastle", "nottingham", "reading", "milton keynes",
              "southampton", "york", "bath", "coventry", "leicester")
+# UK regions as job boards print them (TotalJobs/CV-Library "South East"). Without these a
+# UK region fell through to "abroad (South East)" and was skipped as non-UK.
+_UK_REGION_RE = re.compile(
+    r"\b(south east|south west|north east|north west|east midlands|west midlands|"
+    r"east of england|east anglia|yorkshire|home counties|greater london|greater manchester|"
+    r"surrey|kent|essex|sussex|hertfordshire|berkshire|middlesex|hampshire)\b", re.I)
+
+
+def home_city():
+    """The applicant's commutable home city, lowercased, or None — from config, never code.
+
+    Order: $JOB_HOME_CITY, then `applicant.home_city` in the gitignored
+    sites/_common/apply-defaults.json. A placeholder value ("[your …]") counts as unset.
+    With no home city, a named UK city is `review` (JD decides) rather than keep/drop."""
+    v = os.environ.get("JOB_HOME_CITY")
+    if v is None:
+        try:
+            p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apply-defaults.json")
+            with open(p, encoding="utf-8") as f:
+                v = (json.load(f).get("applicant") or {}).get("home_city")
+        except (OSError, ValueError):
+            v = None
+    v = (v or "").strip().lower()
+    return None if not v or v.startswith("[") else v
 
 
 def _root():
@@ -426,8 +450,9 @@ def screen_location(location):
     if re.search(r"\bremote\b|work from home|home[\s-]?based|home[\s-]?working|"
                  r"work from anywhere|distributed", low):
         note = "remote"
-        uk_ok = re.search(r"london|united kingdom|\buk\b|england|britain|"
-                          r"\bemea\b|\beurope\b|\beu\b|europe/|worldwide|anywhere|global", low)
+        uk_ok = re.search(r"london|united kingdom|\buk\b|\bgb\b|england|britain|scotland|wales|"
+                          r"northern ireland|\bemea\b|\beurope\b|\beu\b|europe/|worldwide|"
+                          r"anywhere|global", low) or cities or _UK_REGION_RE.search(low)
         # ⛔ "REMOTE, US" IS NOT REACHABLE EITHER (2026-08-16). A remote role restricted to
         # another country is exactly as unavailable to a UK-based applicant as an onsite one
         # abroad — the right-to-work answer is the same "no". This branch already SUSPECTED
@@ -446,11 +471,15 @@ def screen_location(location):
         foreign = re.search(r"\bu\.?s\.?a?\b|united states|\bcanada\b|\bcanadian\b|\bindia\b|"
                             r"\baustralia\b|\bsingapore\b|\bbrazil\b|\blatam\b|\bapac\b|"
                             r"\banz\b|\bjapan\b|\bmexico\b|\bphilippines\b|"
+                            r"\bamer\b|\bamericas\b|north america|latin america|"
                             r"\b(pacific|eastern|central|mountain)\s+time\b|"
                             r"\b(pst|pdt|est|edt|cst|cdt|mst|mdt)\b", low)
         if not uk_ok and foreign:
             return "keep", f"remote — region-restricted to {foreign.group(0).strip()} (non-UK)"
-        if not uk_ok and re.search(r"[a-z]", re.sub(r"remote|home[\s-]?based", "", low)) \
+        if not uk_ok and re.search(r"[a-z]", re.sub(
+                r"remote|home[\s-]?based|home[\s-]?working|work from home|distributed|"
+                r"\b(job|jobs|role|position|friendly|first|only|full|fully|optional|"
+                r"available|possible|ok|or|and|based|working|hybrid)\b", "", low)) \
                 and len(low) > 8:
             note = "remote — verify region restriction (non-UK wording) in JD"
         return "keep", note
@@ -458,12 +487,20 @@ def screen_location(location):
     # `"london" in low` naively kept "Londonderry" (NI, not commutable) and "New
     # London, CT" (US) as London — the same substring-false-cognate class as the
     # industrial-"design engineer" leak.
-    if re.search(r"(?<!new )\blondon\b", low):
-        return "keep", "london"
-    if cities:
-        return "drop", f"location — {cities[0].title()}, no relocation within UK"
+    # The home city comes from config (home_city()), never from this file.
+    home = home_city()
+    if home and re.search(r"(?<!new )\b" + re.escape(home) + r"\b", low):
+        return "keep", home
+    away = [c for c in cities if c != home]
+    if not home and (away or re.search(r"(?<!new )\blondon\b", low)):
+        return "review", "UK city, no home_city configured — JD decides"
+    if away:
+        return "drop", f"location — {away[0].title()}, no relocation within UK"
     if re.search(r"united kingdom|\buk\b|england|scotland|wales|britain", low):
         return "review", "generic UK location — could be London/remote; JD decides"
+    m = _UK_REGION_RE.search(low)
+    if m:
+        return "review", f"UK region ({m.group(0)}) — commutable only if the JD names a reachable town"
     return "review", f"abroad ({location.strip()}) — onsite only acceptable WITH sponsorship; JD decides"
 
 
@@ -696,7 +733,10 @@ def precheck(cands):
         verdict, reason = screen_location(c.get("location") or "")
         entry["verdict_reason"] = reason
         entry.update(salary_for(title, c.get("location"), cache))
-        if verdict == "keep" and reason.startswith("remote — region-restricted"):
+        if verdict == "keep" and (reason.startswith("remote — region-restricted")
+                                  or reason.startswith("remote — verify region restriction")):
+            # "verify" = remote plus a place that is neither UK nor UK-inclusive
+            # ("France, Remote", "Montréal - Remote"): not reachable from the UK either.
             out["drop"].append(entry)
             continue
         out[verdict if verdict != "keep" else "keep"].append(entry)
