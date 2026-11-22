@@ -81,7 +81,7 @@ Never halt the loop, hand a CAPTCHA to the user, or skip a posting because of on
 1. **reCAPTCHA v2** (checkbox / invisible / image-grid): `python3 sites/_common/scripts/recaptcha.py` (`click`, `wait-token`, `recheck`, `solve-grid --auto`). Invisible badge = nothing to click; finish the form and submit.
 2. **Cloudflare Turnstile:** `python3 sites/_common/scripts/turnstile.py [sitekey]`.
 3. **ALTCHA (CSJ):** `feed.py solve_altcha()`.
-4. **hCaptcha / any other image, tile or slider challenge:** no shipped solver. Try `tilevision.py` on the tile grid; if it can't solve it, that counts as a failed attempt (below).
+4. **hCaptcha / any other image, tile or slider challenge:** `sites/_common/scripts/hcaptcha.py solve` (tile and click-the-object types; not drag/odd-one-out/slider). Try it, and `tilevision.py` on any tile grid; if it can't solve it, that counts as a failed attempt (below).
 
 Verify by screenshot (green check, challenge gone), not by JS token. After 3 failed attempts on one posting, log `Blocked` with the reason, run `cfx.sh record-captcha-fail <domain>` and move to the next row. Full procedure: `references/captcha-policy.md`.
 

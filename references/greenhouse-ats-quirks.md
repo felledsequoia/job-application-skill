@@ -105,3 +105,14 @@ render the actual form inside a cross-origin `<iframe>`:
   render form fields in the top doc (drivable except for the react-select screener gap in
   §2/§4). Always check for an `iframe[src*=greenhouse]` / `#grnhse_app` BEFORE concluding
   a Greenhouse form is empty — if present, it's the iframe gap, not a dead page.
+
+## Dropdown pick: never toggle a menu that already lists options; use the form's wording (Baringa)
+- `atsform._combo_open_and_pick` used to run rung 2 (pointer toggle) after rung 1 (ArrowDown) had
+  ALREADY opened the menu with its full list. The toggle closed it, the list read empty, the
+  ladder typed the bank wording ("Company careers site"), filtering the menu to one entry, and each
+  synonym retry then ran on a closed/filtered widget (minutes per field, false `OK=freetext`).
+- Fixed in place: stop at the first rung that returns options; if none match, resolve
+  `_OPTION_SYNONYMS` against that open list ("Careers site" -> "Baringa Careers Site"); the trusted
+  click accepts a UNIQUE word-boundary match; synonym retries never free-text-commit.
+- Baringa-style config answers: right-to-work combo option is "I already have the right to work in
+  this country / I do not require sponsorship"; "Have you ever been employed at <co> before?" -> No.

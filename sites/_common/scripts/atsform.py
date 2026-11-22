@@ -792,7 +792,7 @@ def _combo_click_option(option):
     return hit
 
 
-def _combo_open_and_pick(option, multi=False, strict=False, resolve_js=None):
+def _combo_open_and_pick(option, multi=False, strict=False, resolve_js=None, allow_freetext=True):
     """Open the react-select marked [data-ats-target] via the interaction LADDER, read its
     options from several fallbacks, and commit the match. THE engine every combobox caller
     shares (see the block header). Returns 0 on success, 1 otherwise.
@@ -807,6 +807,17 @@ def _combo_open_and_pick(option, multi=False, strict=False, resolve_js=None):
         # exact OR word-boundary substring — never a mid-word hit (mirrors _COMBO_CLICK).
         return any(o.strip().lower() == want or (_wb and _wb.search(o.strip().lower())) for o in opts)
 
+    # Close any menu a PREVIOUS field left open before reading this one's options. Baringa's
+    # Greenhouse form leaves the phone-country menu open, so ArrowDown/readers returned that
+    # stale list and every later dropdown reported NO_OPTION although its own menu held the
+    # option ("menu offers: Baringa Careers Site" yet no match). blur() closes a react-select
+    # menu without the value-clearing side effect Escape has.
+    try:
+        cfx.evaluate("(()=>{const a=document.activeElement;if(a&&a!==document.body)a.blur();"
+                     "document.querySelectorAll('[data-ats-target]').forEach(e=>e.focus());return 1})()",
+                     timeout=5, _retries=0)
+    except Exception:  # noqa: BLE001 — best effort
+        pass
     _combo_focus()
     # 3) trusted click is the last-resort opener AND the one that can hang (~30s on Greenhouse
     #    remix) — time-box it to 6s so a stuck widget falls through to type-to-filter instead of
@@ -815,7 +826,7 @@ def _combo_open_and_pick(option, multi=False, strict=False, resolve_js=None):
     # own listbox and lists every option; the synthetic pointer toggle can close a menu another
     # field left open, which read as an EMPTY list and fell into the false-OK free-text commit).
     rungs = (lambda: cfx.press("ArrowDown"),                # 1) real ArrowDown key
-             lambda: cfx.evaluate(_COMBO_POINTER_OPEN),     # 2) synthetic pointer sequence
+             lambda: cfx.evaluate(_COMBO_POINTER_OPEN, timeout=8, _retries=0),     # 2) synthetic pointer sequence
              lambda: cfx.click_selector('[data-ats-target]', timeout=6))  # 3) trusted click, bounded
     opts = []
     for rung in rungs:
@@ -826,6 +837,23 @@ def _combo_open_and_pick(option, multi=False, strict=False, resolve_js=None):
         cfx.poll(_COMBO_READ_OPTS,
                  predicate=lambda r: isinstance(r, str) and r not in ("", "[]"), timeout=2.5)
         opts = _combo_options()
+        if opts and not _has_match(opts):
+            # The menu is OPEN and lists its real options: use the form's own wording for the
+            # same claim (see _OPTION_SYNONYMS) from THIS list. The next rung is a pointer
+            # TOGGLE that closes the menu (list reads empty), after which the ladder typed the
+            # bank wording and filtered the menu down to one entry — every later synonym then
+            # retried a closed, filtered widget. Do not toggle away a menu that has options.
+            for _alt in _OPTION_SYNONYMS.get(want, []):
+                _a = _alt.strip().lower()
+                if any(o.strip().lower() == _a or re.search(
+                        r'(^|[^a-z0-9])' + re.escape(_a) + r'([^a-z0-9]|$)', o.strip().lower())
+                       for o in opts):
+                    option, want = _alt, _a
+                    _wb = re.compile(r'(^|[^a-z0-9])' + re.escape(want) + r'([^a-z0-9]|$)')
+                    print(f"  (menu lists {_alt!r}; using the form's wording)")
+                    break
+        if opts:
+            break          # options are listed (match or not) — never toggle the menu shut
         if _has_match(opts):
             break
     if not _has_match(opts):        # 4) big typeahead (Country/Location) — filter then re-read
@@ -959,7 +987,12 @@ def _combo_open_and_pick(option, multi=False, strict=False, resolve_js=None):
       const lb=i.getAttribute('aria-controls')&&document.getElementById(i.getAttribute('aria-controls'));
       if(!lb||lb.getAttribute('role')!=='listbox')return '';
       const want=%s.replace(/\\s+/g,' ').trim().toLowerCase();
-      const o=[...lb.querySelectorAll('[role=option]')].find(x=>(x.innerText||'').replace(/\\s+/g,' ').trim().toLowerCase()===want);
+      const opts=[...lb.querySelectorAll('[role=option]')];
+      const nm=x=>(x.innerText||'').replace(/\\s+/g,' ').trim().toLowerCase();
+      let o=opts.find(x=>nm(x)===want);
+      if(!o){ // unique WORD-BOUNDARY match ("careers site" -> "Baringa Careers Site"), never mid-word
+        const re=new RegExp('(^|[^a-z0-9])'+want.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&')+'([^a-z0-9]|$)');
+        const m=opts.filter(x=>re.test(nm(x))); if(m.length===1) o=m[0]; }
       if(!o)return '';o.setAttribute('data-ats-opt','1');o.scrollIntoView({block:'center'});
       return (o.innerText||'').trim().slice(0,40);})()""" % _js(str(option)))
     if tr:
@@ -989,6 +1022,13 @@ def _combo_open_and_pick(option, multi=False, strict=False, resolve_js=None):
     if opts and not _has_match(opts):
         print(f"  no option matches {str(option)[:40]!r}; menu offers: "
               + " | ".join(o.strip()[:40] for o in opts[:40]))
+    if not opts and not allow_freetext:
+        # A SYNONYM retry must never type its guessed wording into a closed-set dropdown: the
+        # first pass cleared the marker/menu, the re-read came back empty, and the typed
+        # synonym was "committed" (false OK=freetext) while the real option sat unpicked.
+        _combo_clear_marker()
+        print(_EXTEND_HINT)
+        return 1
     if not opts:
         ft = cfx.evaluate(_COMBO_FREETEXT_COMMIT.replace("__VAL__", _js(str(option))))
         if isinstance(ft, str) and ft.startswith("OK"):
@@ -1137,8 +1177,13 @@ def combobox_pick(target, option, multi=False, clear_first=False, quiet_notfound
             if alt.strip().lower() in tried:
                 continue
             tried.add(alt.strip().lower())
+            if resolve_js:   # first pass cleared the marker — re-mark THIS field before retrying
+                try:
+                    cfx.evaluate(resolve_js)
+                except Exception:  # noqa: BLE001
+                    pass
             if _combo_open_and_pick(alt, multi=multi or bool(info.get("isMulti")),
-                                    resolve_js=resolve_js) == 0:
+                                    resolve_js=resolve_js, allow_freetext=False) == 0:
                 print(f"  (matched {option!r} via synonym {alt!r})")
                 return 0
     return rc
@@ -1345,8 +1390,8 @@ _OPTION_SYNONYMS = {
     # pick failed and a required field blocked the submit on a question whose answer is not
     # in doubt. These are all the same claim; none names an affiliation (university, alumni,
     # referral), which is the thing pick_option deliberately refuses.
-    "company careers site": ["Job board, careers website, or LinkedIn", "Careers website",
-                             "Company website", "Job board", "Careers site", "Company site"],
+    "company careers site": ["Careers site", "Careers website", "Company website",
+                             "Job board, careers website, or LinkedIn", "Job board", "Company site"],
     "job board": ["Job board, careers website, or LinkedIn", "Careers website",
                   "Company website", "Careers site"],
 }

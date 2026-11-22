@@ -689,10 +689,16 @@ def precheck(cands):
             out["drop"].append(entry)
             continue
 
-        # 3) location hard screen
+        # 3) location hard screen. A region-restricted remote role ("US Remote", "Remote -
+        # India") is not reachable from the UK, so it is dropped here, at queue-build time.
+        # screen_location itself still returns keep for it (sourcing keeps the row for a human
+        # reading the JD); the queue does not carry it.
         verdict, reason = screen_location(c.get("location") or "")
         entry["verdict_reason"] = reason
         entry.update(salary_for(title, c.get("location"), cache))
+        if verdict == "keep" and reason.startswith("remote — region-restricted"):
+            out["drop"].append(entry)
+            continue
         out[verdict if verdict != "keep" else "keep"].append(entry)
     return out
 

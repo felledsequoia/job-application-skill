@@ -21,7 +21,7 @@ YES tiles into an index list, hand that to `recaptcha.py solve-grid --tiles`.
 
 Provider chain (first configured entry wins; a dead/unreachable entry falls
 through to the next):
-  1. NVIDIA NIM (`NVIDIA_API_KEY`, meta/llama-3.2-90b-vision-instruct) —
+  1. NVIDIA NIM (`NVIDIA_API_KEY`, nvidia/nemotron-3.5-super-vl-120b-a12b) —
      validated working from this host.
   2. Nous inference (`~/.hermes/auth.json` providers.nous.access_token) —
      token is refreshed by any running Hermes gateway; flaky from raw scripts,
@@ -67,7 +67,7 @@ import time
 _here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _here)
 
-DEFAULT_NVIDIA_MODEL = "meta/llama-3.2-90b-vision-instruct"
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"  # llama-3.2-90b returns 410 Gone; reasoning model, needs token headroom
 NOUS_AUTH = os.path.expanduser("~/.hermes/auth.json")
 REQUEST_TIMEOUT = float(os.environ.get("TILEVISION_TIMEOUT", "60"))
 
@@ -243,7 +243,7 @@ def _chat_once(provider, prompt, png_bytes):
             {"type": "image_url",
              "image_url": {"url": "data:image/png;base64,"
                                 + base64.b64encode(png_bytes).decode()}}]}],
-        "max_tokens": 8,
+        "max_tokens": 512,
         "temperature": 0,
     }
     req = urllib.request.Request(

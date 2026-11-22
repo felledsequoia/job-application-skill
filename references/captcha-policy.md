@@ -12,7 +12,7 @@ GOAL.md, loop-prompt.md and goal-condition.txt; edit all of them together
 | reCAPTCHA v2 (checkbox / invisible badge / image grid) | `python3 sites/_common/scripts/recaptcha.py` — `click`, `wait-token`, `recheck`; `solve-grid --auto` for image grids (delegates to `tilevision.py solve`) |
 | Cloudflare Turnstile | `python3 sites/_common/scripts/turnstile.py [sitekey]` |
 | ALTCHA (CSJ) | `sites/civilservicejobs/scripts/feed.py` `solve_altcha()` |
-| hCaptcha and any other image/tile/slider challenge | No shipped solver. `tilevision.py` is the generic per-tile classifier; try it on the grid. A challenge it cannot solve counts as a failed attempt |
+| hCaptcha and any other image/tile/slider challenge | `sites/_common/scripts/hcaptcha.py solve` handles checkbox + 3x3 tile + click-the-object challenges (VLM YES/NO per cell, trusted clicks); it cannot do drag/odd-one-out/slider puzzles (verified on accounts.hcaptcha.com/demo). `tilevision.py` is the generic per-tile classifier (provider: NVIDIA nemotron-3.5-super-vl-120b). A challenge it cannot solve counts as a failed attempt |
 
 ## Procedure
 
