@@ -22,6 +22,7 @@ Credentials come from ats-credentials.csv (gitignored). The password is never pr
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -140,12 +141,46 @@ def run_signin(email=None):
     return 1 if "signin" in cfx.current_url() else 0
 
 
-PERSONAL_TEXT = {
-    "firstName": "Jane", "lastName": "Doe", "preferredName": "Jane",
-    "dateOfBirth.day": "[DD]", "dateOfBirth.month": "[MM]", "dateOfBirth.year": "[YYYY]",
-    "address.line1": "[your address]", "address.line2": "[address line 2]",
-    "address.line3": "London", "postCode": "[postcode]", "phone": "[your mobile number]",
-}
+def _personal_text():
+    """Personal details are read at run time from gitignored files, NEVER hardcoded here.
+
+    Name/phone/address come from sites/_common/apply-defaults.json (the real file on this
+    host, its *.example fallback on a fresh clone); DOB comes from the gitignored
+    references/applicant-profile.md. Keeping these values out of the tracked driver is
+    the rule in AGENTS.md — a tracked file is a public file.
+    """
+    cfg = ROOT / "sites" / "_common" / "apply-defaults.json"
+    if not cfg.exists():
+        cfg = cfg.with_name("apply-defaults.example.json")
+    try:
+        fill = json.loads(cfg.read_text(encoding="utf-8")).get("fill", {})
+    except (OSError, ValueError):
+        fill = {}
+    dob = ""
+    prof = ROOT / "references" / "applicant-profile.md"
+    if prof.exists():
+        m = re.search(r"\b(\d{2})/(\d{2})/((?:19|20)\d{2})\b",
+                      prof.read_text(encoding="utf-8", errors="replace"))
+        if m:
+            dob = m.group(0)
+    day, month, year = (dob.split("/") + ["", "", ""])[:3]
+    phone = re.sub(r"\D", "", fill.get("Phone", ""))
+    if phone.startswith("44"):
+        phone = "0" + phone[2:]
+    addr = [p.strip() for p in fill.get("Address line 1", "").split(",") if p.strip()]
+    return {
+        "firstName": fill.get("First name", ""),
+        "lastName": fill.get("Last name", ""),
+        "preferredName": fill.get("Preferred name", ""),
+        "dateOfBirth.day": day,
+        "dateOfBirth.month": month,
+        "dateOfBirth.year": year,
+        "address.line1": ", ".join(addr[:2]),
+        "address.line2": addr[2] if len(addr) > 2 else "",
+        "address.line3": fill.get("City", ""),
+        "postCode": fill.get("Postal", ""),
+        "phone": phone,
+    }
 SET_NATIVE_JS = """(([n, v]) => {
   const e = document.querySelector('[name="' + n + '"]');
   const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -161,7 +196,7 @@ CIVIL_SERVANT_JS = """(() => {
 def fill_personal_details(cfx):
     """Set every personal-details text field natively, then the civil-servant radio."""
     import json
-    for name, value in PERSONAL_TEXT.items():
+    for name, value in _personal_text().items():
         cfx.evaluate("(%s)(%s)" % (SET_NATIVE_JS, json.dumps([name, value])))
     return cfx.evaluate(CIVIL_SERVANT_JS)
 

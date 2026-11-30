@@ -6,7 +6,7 @@
   "Upload your resume": "elc-digital-designer.pdf"
  },
  "fill": {
-  "#Position_Specific_Questions_q_address": "[your address], [address line 2]",
+  "#Position_Specific_Questions_q_address": "[your address]",
   "#Position_Specific_Questions_q_city": "London",
   "#Position_Specific_Questions_q_zip": "[postcode]",
   "#Position_Specific_Questions_q_cust_salaryExpect": "40000",
@@ -19,7 +19,7 @@
   "#Contact_Information_lastname": "Doe",
   "#Contact_Information_email": "you@example.com",
   "#Email_Verification_verify_email_question": "you@example.com",
-  "#Contact_Information_phone": "[your mobile number]",
+  "#Contact_Information_phone": "[your phone]",
   "#Position_Specific_Questions_q_cellPhone": "+44 7700 900000"
  },
  "radios": {},

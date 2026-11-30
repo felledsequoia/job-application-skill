@@ -57,7 +57,7 @@ hand-wave. Set `<select>` by `.value`; set radios by clicking the radio whose
 | 16250_1_1 Previous Last Name | text | N/A  (field says "if no previous surname type N/A") — it is REQUIRED |
 | 31643_1_1 NINO | text | [NINO] |
 | 31776_1_1 Country | select | 1822 (United Kingdom) |
-| 31790_1_1 Address l1 | text | Flat 3 The [your address] [address line 2] |
+| 31790_1_1 Address l1 | text | [your address] |
 | 31806_1_1 Town | text | London |
 | 31824_1_1 County | select | 13456 (Greater London)  — appears ONLY after Country is set |
 | 31846_1_1 Post Code | text | [postcode] |

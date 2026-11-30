@@ -87,8 +87,19 @@ if os.path.exists(cfg):
         elif "name" in kl:                              # name fields -> each word
             for w in v.split():
                 add(w)
+        elif "address" in kl:                           # address -> each comma-part, as a phrase
+            # A single word ("Road", "Building") is too common to grep; the whole part
+            # (a house number + street) is distinctive. Caught real addresses hardcoded in a
+            # tracked CSJ driver and a tracked runcfg that this guard had missed.
+            for part in v.split(","):
+                add(part)
+            add(v)
         elif re.sub(r"\D", "", v) and len(re.sub(r"\D", "", v)) >= 7:  # phone -> digits
-            add(re.sub(r"\D", "", v))
+            digits = re.sub(r"\D", "", v)
+            add(digits)
+            if digits.startswith("44") and len(digits) == 12:
+                add("0" + digits[2:])                   # national format, as UK forms write it
+                add(digits[2:])                         # numerics-only form fields
         # City / Notice period / other free-text: skipped (generic, not identifying)
 
 # name from the profile heading ("# Applicant Profile — <Name>")

@@ -198,3 +198,37 @@ uc-journal-posted.csv
 .uc_otp
 
 camofox-browser/
+
+# =============================================================================
+# GENERATED RUN ARTIFACTS / SECRET SCRATCH (2026-11-30 hardening)
+# Drivers write these; they are not source. check-no-pii.sh only guards TRACKED
+# files, so a plain `git add -A` is the leak path. Ignore the CLASS, not just the
+# filenames seen today — a new run generates new names every time.
+# =============================================================================
+
+# OTP codes, memorable words and vetting answers — real secrets or secret metadata.
+# Seen live: .gchq_word held a real memorable word, .army_otp_code_len an OTP length.
+/.*_otp*
+/.*_word
+
+# Generated per-application run configs. The curated runcfg/*.json already tracked
+# stay tracked; NEW ones are written from references/applicant-profile.md at run time
+# and can carry the real address/phone (two did). Force-add only if deliberately shipping one.
+runcfg/*.json
+
+# Per-run feeds, queues, lane dumps, run logs and scratch files at repo root
+/feeds_*.jsonl
+/queue*.jsonl
+/lane_*
+/.drive_*
+/scratchpad_*
+/.scratch_*
+/.*.log
+/runs_tt/
+/tmp/
+
+# Personal strategy snapshots (references/target-roles.md is ignored above)
+references/target-roles-*.md
+
+# Any source-file backup may predate PII scrubbing (the *.csv.bak-* rule above is narrower)
+*.bak*
