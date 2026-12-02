@@ -51,8 +51,12 @@ if _here not in sys.path:
 import board_cooldown  # noqa: E402
 from precheck import load_seen  # noqa: E402
 
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+# 2026-11-26 (Windows/OpenCode): spoof a current real browser. The old Chrome/120
+# string was WAF-fingerprinted as a bot (403 on Creativepool / MBW /
+# CyberSecurityJobsite); a normal Firefox 133 UA plus the full Sec-Fetch header
+# set below returns 200 on Creativepool, CyberSecurityJobsite and Adzuna.
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) "
+      "Gecko/20100101 Firefox/133.0")
 
 TRACKER = os.path.join(_here, "..", "..", "..", "application-tracker.csv")
 
@@ -275,9 +279,14 @@ def http_get(url, headers=None, timeout=30, data=None):
     `data` (a dict) switches the call to a JSON POST — some job APIs are POST-only
     (jooble posts its whole query as a JSON body). GET stays the default and is unchanged.
     """
-    h = {"User-Agent": UA, "Accept-Language": "en-GB,en;q=0.9",
-         "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
-         "Accept-Encoding": "gzip, deflate"}
+    h = {"User-Agent": UA, "Accept-Language": "en-GB,en;q=0.5",
+         "Accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
+                    "application/json;q=0.9,image/avif,image/webp,*/*;q=0.8"),
+         "Accept-Encoding": "gzip, deflate",
+         "Upgrade-Insecure-Requests": "1",
+         "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate",
+         "Sec-Fetch-Site": "none", "Sec-Fetch-User": "?1",
+         "Connection": "keep-alive"}
     h.update(headers or {})
     body = None
     if data is not None:

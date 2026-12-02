@@ -44,6 +44,10 @@ import screener  # noqa: E402
 
 LOGAPP = os.path.join(HERE, "..", "..", "_common", "scripts", "log-application.py")
 
+# Proof capture is shared with the TotalJobs Smart Apply driver (no divergent copy).
+sys.path.insert(0, os.path.join(HERE, "..", "..", "totaljobs.com", "scripts"))
+from tj_apply import _capture_proof  # noqa: E402
+
 
 def ev(expr, tries=6):
     for _ in range(tries):
@@ -73,6 +77,9 @@ _COURSE_SIGNUP_RE = re.compile(
     r"(train|course|programme)|structured pathway into|become job[- ]ready|"
     r"gain (a |your )?(globally recognised |industry[- ]recognised )?(certification|"
     r"qualification)|coding traineeship)\b", re.I)
+
+# 2026-11-30: on-site 1-Click confirmation now reads "Success, you applied to <company>".
+_SUCCESS_APPLIED = re.compile(r"success,?\s+you applied to", re.I)
 
 
 def _job_url(arg):
@@ -104,11 +111,21 @@ def _scrape_meta():
 def _log_applied(url, job_id, role, company, status="Applied?"):
     role = role or f"CV-Library posting {job_id}"
     company = company or "(unknown employer — CV-Library)"
+    proof = None
+    if status == "Applied":
+        # `Applied` needs a captured confirmation artifact; without one, log Applied?.
+        proof = _capture_proof(company, role)
+        if proof is None:
+            status = "Applied?"
+            print("  no proof captured — logging Applied? (not Applied)")
+    args = [sys.executable, LOGAPP, company, role, "CV-Library", url, status,
+            "--notes", "auto-logged by cvl_apply on 1-Click Apply click "
+            "(page flipped to Applied/Apply Again)"]
+    if proof:
+        args += ["--proof", proof]
     try:
         r = subprocess.run(
-            [sys.executable, LOGAPP, company, role, "CV-Library", url, status,
-             "--notes", "auto-logged by cvl_apply on 1-Click Apply click "
-             "(page flipped to Applied/Apply Again)"],
+            args,
             capture_output=True, text=True, timeout=30)
         print("  log:", (r.stdout or r.stderr).strip().splitlines()[-1][:160] if (r.stdout or r.stderr).strip() else f"rc={r.returncode}")
     except Exception as e:  # noqa: BLE001
@@ -185,7 +202,8 @@ def apply(arg, dry=False):
     cfx.navigate(url)
     time.sleep(3)
     body = ev("document.body.innerText") or ""
-    if "Already applied" in str(body) or "Applied" == str(body).strip()[:7] or "Apply Again" in str(body):
+    if ("Already applied" in str(body) or "Applied" == str(body).strip()[:7]
+            or "Apply Again" in str(body) or _SUCCESS_APPLIED.search(str(body))):
         return f"[{job_id}] SKIP already-applied (page shows Applied)"
     if _COURSE_SIGNUP_RE.search(str(body)):
         return f"[{job_id}] SKIP course-signup (JD reads as a training-course pitch, not a real job)"
@@ -216,8 +234,8 @@ def apply(arg, dry=False):
         if res:
             return res
         final = ev("document.body.innerText") or ""
-    if "Applied" in str(final) or "Apply Again" in str(final):
-        _log_applied(url, job_id, role, company, status="Applied?")
+    if "Applied" in str(final) or "Apply Again" in str(final) or _SUCCESS_APPLIED.search(str(final)):
+        _log_applied(url, job_id, role, company, status="Applied")
         return f"[{job_id}] SUBMITTED"
     return f"[{job_id}] STUCK (body={str(final)[:200]})"
 

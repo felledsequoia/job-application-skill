@@ -569,3 +569,6 @@ up as `HTTP 410 Tab no longer exists` on every feed and looks like a board-wide 
 `urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] unable to get local issuer certificate`.
 The runtime ships certifi; set `SSL_CERT_FILE="$(python3 -c 'import certifi;print(certifi.where())')"`
 in the shell before running the feed/pipeline. Verified: 20 BBC rows sourced.
+
+## ⚠️ Windows: `cfx.sh` CRLF + env passing to child bash (fixed 2026-11-25)
+`cfx.sh` carried CRLF line endings; the `click-xy` branch hit `$'\r': command not found` and silently no-op'd (rc=2) while other subcommands (`eval`, `shot`) worked. Converted the canonical file to LF (`bash -n` clean) — keep it LF. Separately, a Windows Python `subprocess` launching MSYS bash does NOT inherit `CFX_*` env vars, and `source .jobenv.run` inside that child also came back empty. For a trusted coordinate click from Python, skip the shell entirely: `cfx.post(f"/tabs/{cfx._tab()}/click", {"userId": cfx._uid(), "coordinates": {"x": x, "y": y}})` — same REST endpoint as `cfx.sh click-xy`. This is the reliable pattern on this host.

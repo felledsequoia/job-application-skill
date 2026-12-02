@@ -4,7 +4,7 @@
 Same pattern as scripts/csj_login.py: the credential is read from the gitignored CSV inside this
 process and written straight into the page; it is never printed, logged or put in argv.
 
-Usage: python3 scripts/tj_login.py totaljobs|cvlibrary     (CFX_TAB must be a live tab)
+Usage: python3 scripts/tj_login.py totaljobs|cvlibrary|reed     (CFX_TAB must be a live tab)
 Exit 0 = logged in (verified by the page leaving the login URL / showing a sign-out control).
 """
 import csv
@@ -23,6 +23,9 @@ SITES = {
     "cvlibrary": {"row": "cv-library.co.uk", "url": "https://www.cv-library.co.uk/login",
                   "email": "input[type=email],input[name=email]", "pw": "input[type=password]",
                   "submit": "button[type=submit],input[type=submit]"},
+    "reed": {"row": "reed.co.uk", "url": "https://www.reed.co.uk/account/SignIn",
+             "email": "input[type=email],input#signin_email,input[name=email]", "pw": "input[type=password]",
+             "submit": "button[type=submit]"},
 }
 
 SET = ("(function(sel,val){const e=document.querySelector(sel);if(!e)return 'NOEL';e.focus();"

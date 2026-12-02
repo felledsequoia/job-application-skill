@@ -1,0 +1,40 @@
+--- a/sites/_common/scripts/pipeline.py
++++ b/sites/_common/scripts/pipeline.py
+@@ -192,16 +192,24 @@
+ # ── family classifier (for per-family resume bases, Tier 2) ──────────────────
+ # Ordered: first hit wins. Keyed on lowercased title substrings.
+ _FAMILY_RULES = [
++    ("ai",        ("ai evaluat", "llm evaluat", "ai red team", "ai safety test", "ai quality")),  # before qa: "tester" would win
+     ("research",  ("user research", "ux research", "researcher", "usability", "design research")),
+-    ("content",   ("content design", "content strateg", "ux writer", "service design", "content designer")),
++    ("content",   ("content design", "content strateg", "ux writer", "service design", "content designer",
++                   "music metadata", "music data", "music content", "music catalogue")),
+     ("qa",        ("qa ", "quality assur", "test analyst", "software tester", "accessibility test",
+                    "accessibility audit", "uat ", "tester")),
+     ("support",   ("it support", "service desk", "desktop support", "technical support", "help desk",
+                    "helpdesk", "application support", "1st line", "2nd line", "first line", "second line",
+-                   "computer repair", "field service", "deskside", "end user comput")),
++                   "computer repair", "field service", "deskside", "end user comput",
++                   "data centre", "data center", "smart hands", "it asset", "deployment technician",
++                   "imaging technician", "ict support", "ict technician", "systems support",
++                   "av technician", "audio visual", "audio-visual", "av support")),
+     ("devops",    ("devops", "sre", "site reliability", "platform engineer", "infrastructure",
+                    "linux", "systems admin", "sysadmin", "cloud engineer", "cloud support",
+-                   "soc analyst", "security analyst", "security operations", "network")),
++                   "soc analyst", "security analyst", "security operations", "network",
++                   "noc analyst", "noc technician", "systems engineer", "observability",
++                   "monitoring engineer", "identity and access", "iam analyst", "access management",
++                   "llmops")),
+     ("growth",    ("growth", "marketing", "cro ", "paid social", "performance market", "seo",
+                    "social media", "digital marketing", "campaign")),
+     ("digital",   ("digital officer", "digital communications", "digital content", "web editor",
+@@ -212,7 +220,8 @@
+                    "genai", "machine learning", "annotation")),
+     ("engineering", ("frontend", "front-end", "front end", "web developer", "ux engineer",
+                      "design engineer", "design technologist", "creative technologist", "prototyp",
+-                     "engineer,")),
++                     "engineer,", "web performance", "site performance", "web scraping", "data acquisition",
++                     "data collection", "gis ", "geospatial", "mapping technician", "map data")),
+     ("design",    ("product designer", "ux designer", "ui designer", "interaction designer",
+                    "digital designer", "web designer", "visual designer", "brand designer",
+                    "design system", "accessibility designer", "mobile app designer", "designer")),

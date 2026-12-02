@@ -588,7 +588,18 @@ _COMBO_RESOLVE = r"""
   if (el.tagName === 'INPUT' && /^(radio|checkbox)$/i.test(el.type||''))
     return JSON.stringify({kind:'none', reason:'radio-group'});
   if (el.tagName !== 'INPUT') {
-    const typed = el.querySelector('input[role=combobox],input[class*="select__input"]');
+    let typed = el.querySelector('input[role=combobox],input[class*="select__input"]');
+    // ⛔ LABEL-CONTAINER -> INPUT VIA aria-labelledby (2026-11-26). Greenhouse renders the
+    // question label in one div and the react-select input in a SIBLING div, so
+    // `el.querySelector` finds no input and the resolver marks the label div itself. The
+    // ladder then reports NO_INPUT on every required field (Location (City), School, ...),
+    // which read as an unbindable widget while the input is plainly there. Link the label's
+    // own [id] to the input's aria-labelledby — the a11y association the form already ships.
+    if (!typed) {
+      const ids = [...el.querySelectorAll('[id]')].map(x=>x.id).filter(Boolean);
+      typed = [...document.querySelectorAll('input[role=combobox],input[class*="select__input"]')]
+        .find(i => ids.some(id => (i.getAttribute('aria-labelledby')||'').split(/\\s+/).includes(id)));
+    }
     // ⛔ A WRAPPER AROUND A NATIVE <select> IS A NATIVE SELECT (2026-08-16). The check above
     // tests only `el.tagName === 'SELECT'`, but _FIND_CONTROL's aria-labelledby branch
     // returns CONTAINERS, so a plain <select> wrapped in a div fell through to the combobox

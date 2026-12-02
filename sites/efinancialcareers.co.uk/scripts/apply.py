@@ -34,22 +34,48 @@ FILL = DEFAULTS.get("fill", {})
 
 
 def _fill(*keys):
+    # Case-insensitive: the shipped config uses "First name" / "Last name" while older
+    # callers asked for "First Name" / "Last Name" — the exact-case lookup silently
+    # aborted every in-platform apply with NO_NAME_IN_APPLY_DEFAULTS.
+    low = {k.lower(): v for k, v in FILL.items() if v}
     for k in keys:
-        if FILL.get(k):
-            return FILL[k]
+        if low.get(k.lower()):
+            return low[k.lower()]
     return None
 
 
 def ev(expr):
-    return cfx.evaluate(expr)
+    # eFinancialCareers is a heavy SPA: cfx.evaluate intermittently returns HTTP 500 even
+    # when the page rendered. The shell wrapper hits the same REST endpoint but avoids the
+    # python-side 500 (documented in SKILL.md). Keep probe expressions returning primitives.
+    try:
+        return cfx.evaluate(expr)
+    except Exception:  # noqa: BLE001
+        import json as _json
+        import subprocess as _sp
+        try:
+            out = _sp.run(["bash", os.path.join(COMMON, "cfx.sh"), "eval", expr],
+                          capture_output=True, text=True, timeout=60).stdout
+            j = _json.loads(out)
+            if isinstance(j, dict) and "result" in j and "error" not in j:
+                return j["result"]
+        except Exception:  # noqa: BLE001
+            pass
+        raise
 
 
 def click_text(sel, text, exact=True):
-    """Dispatched MouseEvent click (a bare .click() does not fire React handlers here)."""
-    op = "===" if exact else ".includes"
-    return ev("(function(){var e=[...document.querySelectorAll(%r)].find(x=>(x.innerText||'').trim()%s%r);"
-              "if(!e)return 'miss';e.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));"
-              "return 'ok';})()" % (sel, op, text))
+    """Dispatched MouseEvent click (a bare .click() does not fire React handlers here).
+
+    FLAT-PRIMITIVE EVAL (2026-11-26): the old `[...querySelectorAll()].find(...)` spread
+    pattern returned HTTP 500 on this SPA through BOTH cfx.evaluate and cfx.sh eval, so no
+    eFC application could start. A plain indexed for-loop returning a short string works.
+    """
+    match = ("(t===%r)" % text) if exact else ("(t.indexOf(%r)>=0)" % text)
+    return ev("(function(){var n=document.querySelectorAll(%r);"
+              "for(var i=0;i<n.length;i++){var t=(n[i].innerText||'').replace(/\\s+/g,' ').trim();"
+              "if(%s){n[i].dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));"
+              "return 'ok';}}return 'miss';})()" % (sel, match))
 
 
 def setval(tag, el_id, value):

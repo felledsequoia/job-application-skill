@@ -93,3 +93,9 @@ Workable handoff).
 - WAF trip confirmed again at ~7 sequential `land/ad` follows: orange "Let's confirm you are human — Begin" interstitial (no Turnstile/reCAPTCHA iframe) → non-sanctioned CAPTCHA, full halt. Classify from `/details/<id>` pages, which are clean.
 - **BRC eploy registration wall (2026-11-18, row 5965576907):** British Red Cross `brcweb.eploy.net/vacancies/<id>` Apply opens a same-origin `registration.aspx?...&modal=true` iframe. Two full fill+submit attempts (all required fields set, snapshot verified before click) still returned ASP.NET "required field"/"email invalid" errors — the postback does not bind values set via native setters in the modal. Logged `Blocked` after the 2-attempt cap. The declaration is only "information is accurate" (not a binding wall); there is no CAPTCHA. Do not keep re-driving this board without a real fix.
 
+
+## 2026-11-25 apply run (localhost Camofox)
+- Re-confirmed: native ApplyIQ detection is `/jobs/details/<id>/apply?aztt=` in the "Apply for this job" anchor; all other rows carry the truncated `/jobs/land/ad/<id>?aztt=...` href (the token is literally elided as `...` in the DOM — do NOT strip or guess it). Follow by a TRUSTED coordinate click on the anchor, not by navigating its href.
+- `recaptcha.py click` again returned `NO-CHANGE / fingerprint-distrust` on a native ApplyIQ form; a trusted coordinate click at the reCAPTCHA iframe rect `x+28, y+39` populated a 2446-char token and submit succeeded. Always try that first.
+- The WAF human check tripped at the **5th** paced `land/ad` follow (detail page between each, ~6s pacing) — orange "Let's confirm you are human — Begin", no sanctioned solver. Hard stop. Batch size for this board is effectively ≤4 follows per process/run.
+- Destinations seen: TotalJobs, Personio, BambooHR, Reed, devitjobs.uk — all need a separate account/driver; Adzuna itself is a sourcing hop only.

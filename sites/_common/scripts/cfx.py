@@ -511,7 +511,7 @@ def goto(url: str, tab: str = None, verify: bool = True, tries: int = 2,
     return last
 
 
-def open_tab(url: str = "about:blank", session_key: str = None, timeout: int = 60,
+def open_tab(url: str = "https://example.com", session_key: str = None, timeout: int = 60,
              before: set = None, guard: bool = False) -> str:
     """Open a NEW managed tab for CFX_USER and return its tabId. Mirrors the
     hermes browser tool's `_ensure_tab` contract: POST /tabs with
@@ -741,7 +741,7 @@ def reap_idle(keep: str = None) -> list:
                 closed.append(tid)
         if keep and keep in {x.get("tabId") for x in list_tabs() if isinstance(x, dict)}:
             try:  # shrink the kept tab's memory too: blank page drops the DOM/JS of the last form
-                post(f"/tabs/{keep}/navigate", {"userId": _uid(), "url": "about:blank"})
+                post(f"/tabs/{keep}/navigate", {"userId": _uid(), "url": "https://example.com"})
             except Exception:  # noqa: BLE001
                 pass
     except Exception:  # noqa: BLE001 — housekeeping must never break the caller
@@ -800,12 +800,12 @@ def ensure_tab(persist: bool = True) -> str:
         return cur
     before = {t.get("tabId") for t in tabs0 if isinstance(t, dict)} if tabs0 is not None else None
     try:
-        new = open_tab("about:blank", before=before, guard=True)
+        new = open_tab("https://example.com", before=before, guard=True)
     except CfxError:
         if _browser_running():
             raise  # browser is up — tab-create failed for some other reason; don't mask it
         restart_engine()          # browser is down — the only recovery
-        new = open_tab("about:blank", guard=True)  # post-restart: tabs0 is stale, snapshot fresh
+        new = open_tab("https://example.com", guard=True)  # post-restart: tabs0 is stale, snapshot fresh
     os.environ["CFX_TAB"] = new
     if persist:
         _persist_tab(new)
@@ -1795,7 +1795,7 @@ def _cli():
         elif cmd == "open-tab":
             # cfx.py open-tab [url]  -> prints the new tabId (robust against the
             # flaky create-500). Handy for a scratch/warm tab from the shell.
-            print(open_tab(sys.argv[2] if len(sys.argv) > 2 else "about:blank"))
+            print(open_tab(sys.argv[2] if len(sys.argv) > 2 else "https://example.com"))
         elif cmd == "ensure-tab":
             # cfx.py ensure-tab  -> guarantee a live CFX_TAB, reopening if camofox
             # restarted and dropped it; prints the (possibly new) tabId and persists

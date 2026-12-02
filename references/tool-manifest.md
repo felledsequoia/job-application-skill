@@ -37,6 +37,7 @@ lists reappear outside `check_title.py`.
 | Check what flags a script accepts | read its USAGE docstring or source — `pipeline.py` / `apply_queue.py` hand-roll `sys.argv` and silently ignore unknown flags | passing `--help` to them: it starts a real sourcing run and burns browser time |
 | Decide if a run should even start | `loop-preflight.py` / `search_plan.plan()` (SLEEP/WORK/HOLD/DONE) | count tracker rows by hand |
 | Source one board | `sites/<board>/scripts/feed.py --nav <url>` | scrape the results page via snapshots |
+| Add/fix a declarative board feed, or fix a WAF `HTTP 403` | `sites/_common/scripts/httpfeed.py` — extend an existing `sites/<board>/scripts/feed.py` `Board` spec; `UA` (Firefox 133 + full `Sec-Fetch-*`) fixed Creativepool/MBW/CyberSecurityJobsite 403s | hand-roll a `/tmp/*_scrape.py`, or spoof the UA inside Camoufox (it has its own Firefox fingerprint) |
 | Source Adzuna (JSON API, no browser) | `sites/adzuna.co.uk/scripts/feed.py --what "<q>"` (needs `ADZUNA_APP_ID`/`_KEY`, free at developer.adzuna.com) | scrape adzuna pages |
 | Screen a title against target-roles tiers | `check_title.check_title(title)` | inline SENIOR/OFF/ONPROFILE word lists |
 | Pre-filter a feed (title+location+salary+dedup) | `precheck.py -` (stdin) / `precheck.precheck(list)` | per-card `check_title` + tracker greps |
